@@ -49,12 +49,19 @@ function createItem(item) {
   });
 
   editButton.addEventListener("click", function () {
-    textElement.setAttribute("contenteditable", "true");
+    textElement.contentEditable = "true";
     textElement.focus();
   });
 
+  textElement.addEventListener("keydown", function (evt) {
+    if (evt.key === "Enter") {
+      evt.preventDefault();
+      textElement.blur();
+    }
+  });
+
   textElement.addEventListener("blur", function () {
-    textElement.setAttribute("contenteditable", "false");
+    textElement.contentEditable = "false";
 
     const tasks = getTasksFromDOM();
     saveTasks(tasks);
@@ -85,6 +92,9 @@ savedItems.forEach((item) => {
   listElement.append(taskElement);
 });
 
+inputElement.addEventListener("input", function () {
+  inputElement.setCustomValidity("");
+});
 
 formElement.addEventListener("submit", function (evt) {
   evt.preventDefault();
@@ -92,6 +102,8 @@ formElement.addEventListener("submit", function (evt) {
   const item = inputElement.value.trim();
 
   if (!item) {
+    inputElement.setCustomValidity("Введите текст задачи.");
+    inputElement.reportValidity();
     return;
   }
 
