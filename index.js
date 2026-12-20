@@ -7,75 +7,41 @@ const items = [
   "Помыть посуду",
 ];
 
-const listElement = document.querySelector(".to-do__list");
-const formElement = document.querySelector(".to-do__form");
-const inputElement = document.querySelector(".to-do__input");
+const todoElement = document.querySelector(".to-do");
+const listElement = todoElement.querySelector(".to-do__list");
+const formElement = todoElement.querySelector(".to-do__form");
+const inputElement = todoElement.querySelector(".to-do__input");
+const templateElement = todoElement.querySelector("#to-do__item-template");
 
 function loadTasks() {
-  const savedTasks = localStorage.getItem("tasks");
+  try {
+    const savedTasks = localStorage.getItem("tasks");
 
-  if (savedTasks) {
-    return JSON.parse(savedTasks);
+    if (savedTasks === null) {
+      return items;
+    }
+
+    const parsedTasks = JSON.parse(savedTasks);
+
+    if (
+      Array.isArray(parsedTasks) &&
+      parsedTasks.every((task) => typeof task === "string")
+    ) {
+      return parsedTasks;
+    }
+  } catch (error) {
+    console.error("Не удалось загрузить задачи:", error);
   }
 
   return items;
 }
 
-function createItem(item) {
-  const template = document.getElementById("to-do__item-template");
-  const clone = template.content.querySelector(".to-do__item").cloneNode(true);
-  const textElement = clone.querySelector(".to-do__item-text");
-  const deleteButton = clone.querySelector(".to-do__item-button_type_delete");
-  const duplicateButton = clone.querySelector(".to-do__item-button_type_duplicate");
-  const editButton = clone.querySelector(".to-do__item-button_type_edit");
-
-  textElement.textContent = item;
-
-  deleteButton.addEventListener("click", function () {
-    clone.remove();
-
-    const tasks = getTasksFromDOM();
-    saveTasks(tasks);
-  });
-
-  duplicateButton.addEventListener("click", function () {
-    const itemName = textElement.textContent;
-    const newItem = createItem(itemName);
-
-    listElement.prepend(newItem);
-
-    const tasks = getTasksFromDOM();
-    saveTasks(tasks);
-  });
-
-  editButton.addEventListener("click", function () {
-    textElement.contentEditable = "true";
-    textElement.focus();
-  });
-
-  textElement.addEventListener("keydown", function (evt) {
-    if (evt.key === "Enter") {
-      evt.preventDefault();
-      textElement.blur();
-    }
-  });
-
-  textElement.addEventListener("blur", function () {
-    textElement.contentEditable = "false";
-
-    const tasks = getTasksFromDOM();
-    saveTasks(tasks);
-  });
-
-  return clone;
-}
-
 function getTasksFromDOM() {
-  const itemsNamesElements = listElement.querySelectorAll(".to-do__item-text");
+  const taskElements = listElement.querySelectorAll(".to-do__item-text");
   const tasks = [];
 
-  itemsNamesElements.forEach((item) => {
-    tasks.push(item.textContent);
+  taskElements.forEach((taskElement) => {
+    tasks.push(taskElement.textContent);
   });
 
   return tasks;
@@ -85,11 +51,76 @@ function saveTasks(tasks) {
   localStorage.setItem("tasks", JSON.stringify(tasks));
 }
 
+function createItem(item) {
+  const clone = templateElement.content
+    .querySelector(".to-do__item")
+    .cloneNode(true);
+
+  const textElement = clone.querySelector(".to-do__item-text");
+  const deleteButton = clone.querySelector(
+    ".to-do__item-button_type_delete"
+  );
+  const duplicateButton = clone.querySelector(
+    ".to-do__item-button_type_duplicate"
+  );
+  const editButton = clone.querySelector(
+    ".to-do__item-button_type_edit"
+  );
+
+  textElement.textContent = item;
+
+  let originalText = item;
+
+  deleteButton.addEventListener("click", function () {
+    clone.remove();
+    saveTasks(getTasksFromDOM());
+  });
+
+  duplicateButton.addEventListener("click", function () {
+    const newItem = createItem(textElement.textContent);
+    listElement.prepend(newItem);
+    saveTasks(getTasksFromDOM());
+  });
+
+  editButton.addEventListener("click", function () {
+    originalText = textElement.textContent;
+    textElement.contentEditable = "true";
+    textElement.focus();
+  });
+
+  textElement.addEventListener("keydown", function (evt) {
+    if (evt.key === "Enter") {
+      evt.preventDefault();
+      textElement.blur();
+    }
+
+    if (evt.key === "Escape") {
+      textElement.textContent = originalText;
+      textElement.blur();
+    }
+  });
+
+  textElement.addEventListener("blur", function () {
+    textElement.contentEditable = "false";
+
+    const editedText = textElement.textContent.trim();
+
+    if (editedText) {
+      textElement.textContent = editedText;
+    } else {
+      textElement.textContent = originalText;
+    }
+
+    saveTasks(getTasksFromDOM());
+  });
+
+  return clone;
+}
+
 const savedItems = loadTasks();
 
 savedItems.forEach((item) => {
-  const taskElement = createItem(item);
-  listElement.append(taskElement);
+  listElement.append(createItem(item));
 });
 
 inputElement.addEventListener("input", function () {
@@ -107,11 +138,8 @@ formElement.addEventListener("submit", function (evt) {
     return;
   }
 
-  const newItem = createItem(item);
-  listElement.prepend(newItem);
-
-  const tasks = getTasksFromDOM();
-  saveTasks(tasks);
+  listElement.prepend(createItem(item));
+  saveTasks(getTasksFromDOM());
 
   inputElement.value = "";
 });
